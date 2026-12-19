@@ -96,6 +96,8 @@ func (l *LocalFiler) load() error {
 					zap.String("path", p))
 				return err
 			}
+
+			continue
 		}
 
 		l.versions = append(l.versions, n)
@@ -220,6 +222,7 @@ func (l *LocalFiler) Add(path, version string) error {
 	err = l.copy(vp, path)
 	if err != nil {
 		logger.ErrorCtx(l.ctx, err, "copy file", zap.String("from", path), zap.String("to", vp))
+		l.removeIncompleteVersion(vd)
 		return err
 	}
 
@@ -228,12 +231,21 @@ func (l *LocalFiler) Add(path, version string) error {
 	err = l.copy(cp, checksumPath)
 	if err != nil {
 		logger.ErrorCtx(l.ctx, err, "copy file", zap.String("from", checksumPath), zap.String("to", cp))
+		l.removeIncompleteVersion(vd)
+		return err
 	}
 
 	l.versions = append(l.versions, version)
 	l.sortVersions()
 
 	return nil
+}
+
+// removeIncompleteVersion - removes version directory left after a failed copy.
+func (l *LocalFiler) removeIncompleteVersion(dir string) {
+	if err := l.fs.RemoveAll(dir); err != nil {
+		logger.ErrorCtx(l.ctx, err, "remove incomplete version", zap.String("path", dir))
+	}
 }
 
 func (l *LocalFiler) Remove(version string) error {

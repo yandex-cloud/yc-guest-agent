@@ -329,7 +329,17 @@ func (u *GuestAgent) install(v string) error {
 		return fmt.Errorf("no version (%v) found in repository", v)
 	}
 
-	err := u.Remove()
+	exist, err := afero.Exists(u.fs, p)
+	if err != nil {
+		logger.ErrorCtx(u.ctx, err, "check version file existance",
+			zap.String("filepath", p))
+		return err
+	}
+	if !exist {
+		return fmt.Errorf("version (%v) file (%v) not found in repository", v, p)
+	}
+
+	err = u.Remove()
 	if err != nil {
 		logger.ErrorCtx(u.ctx, err, "ensure guest agent removed")
 		return err
